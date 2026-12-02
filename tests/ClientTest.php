@@ -960,6 +960,76 @@ final class ClientTest extends TestCase
         self::assertSame('application/zip', $file->contentType);
     }
 
+    public function testExtractMetaUploadsAnyFileAndReturnsTheMeta(): void
+    {
+        $meta = [
+            'type' => 'hybrid-pdf',
+            'isEInvoice' => true,
+            'syntax' => 'cii',
+            'profile' => 'en16931',
+            'customizationId' => 'urn:cen.eu:en16931:2017',
+            'validateWith' => '/v1/validate/zugferd',
+            'hasAttachments' => false,
+        ];
+        $client = $this->client(self::jsonResponse($meta));
+
+        $result = $client->extractMeta(new File('%PDF-1.7 hybrid', 'facture.bin'));
+
+        $request = $this->lastRequest();
+        $body = (string) $request->getBody();
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('https://api.invoicexml.com/v1/extract/meta', (string) $request->getUri());
+        self::assertStringStartsWith('multipart/form-data; boundary=', $request->getHeaderLine('Content-Type'));
+        self::assertStringContainsString("name=\"file\"; filename=\"facture.bin\"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.7 hybrid\r\n", $body);
+        self::assertSame(1, substr_count($body, 'form-data; name="'));
+        self::assertSame($meta, $result);
+    }
+
+    public function testExtractMetaReturnsNullsForAFileThatIsNoEInvoice(): void
+    {
+        $meta = [
+            'type' => 'other',
+            'isEInvoice' => false,
+            'syntax' => null,
+            'profile' => null,
+            'customizationId' => null,
+            'validateWith' => null,
+            'hasAttachments' => false,
+        ];
+        $client = $this->client(self::jsonResponse($meta));
+
+        $result = $client->extractMeta(new File("\x89PNG\r\n", 'photo.png'));
+
+        self::assertStringContainsString(
+            "filename=\"photo.png\"\r\nContent-Type: application/octet-stream\r\n",
+            (string) $this->lastRequest()->getBody(),
+        );
+        self::assertSame($meta, $result);
+    }
+
+    public function testExtractMetaRetriesAfter429(): void
+    {
+        $meta = [
+            'type' => 'xml',
+            'isEInvoice' => true,
+            'syntax' => 'cii',
+            'profile' => 'basic',
+            'customizationId' => 'urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic',
+            'validateWith' => '/v1/validate/cii',
+            'hasAttachments' => true,
+        ];
+        $client = $this->client(
+            self::jsonResponse(['status' => 429, 'errorCode' => 4019], 429, ['Retry-After' => '2']),
+            self::jsonResponse($meta),
+        );
+
+        $result = $client->extractMeta(new File('<rsm:CrossIndustryInvoice/>', 'in.xml'));
+
+        self::assertSame([2], $this->sleeps);
+        self::assertCount(2, $this->history);
+        self::assertSame($meta, $result);
+    }
+
     public function testUnicodeFilenameIsDecoded(): void
     {
         $client = $this->client(new Response(200, [

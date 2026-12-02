@@ -46,7 +46,7 @@ The result is a Factur-X PDF/A-3 in the EN 16931 profile, already validated agai
 
 ## Get an API key
 
-Sign up at [www.invoicexml.com](https://www.invoicexml.com/account/signup) to start a 30-day free trial with 100 credits. No credit card is needed. Plans are listed on the [pricing page](https://www.invoicexml.com/pricing).
+Sign up at [www.invoicexml.com](https://www.invoicexml.com/account/signup) to start a free trial. No credit card is needed. Plans are listed on the [pricing page](https://www.invoicexml.com/pricing).
 
 ## Usage
 
@@ -220,6 +220,23 @@ $zip = $client->extractAttachments('incoming.pdf');       // supporting document
 
 Extraction parses the embedded XML deterministically, with no AI involved. The returned invoice can go straight back into `createFacturx()`.
 
+### Tell what a file is
+
+`extractMeta()` tells what a file is: a ZUGFeRD or Factur-X PDF, a CII or UBL e-invoice (XRechnung included), or a regular PDF or other file, with the declared profile, the validation endpoint to call next and whether the invoice embeds attachments. Any file type can be sent, so an inbound mailbox can sort its attachments before validating them.
+
+```php
+$meta = $client->extractMeta('attachment.bin');
+$meta['type'];             // "hybrid-pdf", "xml", "pdf" or "other"
+$meta['isEInvoice'];       // true for "hybrid-pdf" and "xml"
+$meta['syntax'];           // "cii" or "ubl", null when no e-invoice
+$meta['profile'];          // declared profile, for example "en16931" or "basic"
+$meta['customizationId'];  // the specification identifier exactly as declared
+$meta['validateWith'];     // the validation route to call next, for example "/v1/validate/zugferd"
+$meta['hasAttachments'];   // true when extractAttachments() has documents to return
+```
+
+A `hybrid-pdf` comes back with `validateWith` set to `/v1/validate/zugferd`, which runs the same checks as `validateFacturx()`, so it can go straight there. The full guide is at [Extract file meta](https://www.invoicexml.com/docs/api/extract/meta).
+
 ### Read a PDF invoice with AI
 
 `parseJson()` reads any PDF invoice, typed, scanned or photographed, into the same invoice array, plus `confidence` scores from 0 to 1 and the `language` the invoice is written in (each `null` when not reported). Any language can come back, so `language` is not always a value the `language` option of the create and render methods takes (`en`, `de` or `fr`). AI reads the PDF, so a person must check the data before it is used. Embedded XML is ignored, so use `extractJson()` for a Factur-X PDF. A 429 on this method is not retried automatically.
@@ -245,7 +262,7 @@ The reference page is [transform to Factur-X](https://www.invoicexml.com/docs/ap
 
 ## Examples
 
-The [examples](examples) folder holds small scripts that each show one common task from start to finish: creating a Factur-X invoice with your own PDF, creating a CII XML and embedding it, validating, rendering, converting, transforming a PDF invoice, reading a PDF invoice with AI and reading e-invoices. See the [examples overview](examples/README.md) for the list and how to run them.
+The [examples](examples) folder holds small scripts that each show one common task from start to finish: creating a Factur-X invoice with your own PDF, creating a CII XML and embedding it, validating, rendering, converting, transforming a PDF invoice, reading a PDF invoice with AI, reading e-invoices and telling what a received file is. See the [examples overview](examples/README.md) for the list and how to run them.
 
 ## Errors and rate limits
 

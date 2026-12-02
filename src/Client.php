@@ -376,6 +376,32 @@ final class Client
     }
 
     /**
+     * Tells what a file is: a ZUGFeRD or Factur-X PDF, a CII or UBL e-invoice (XRechnung
+     * included), or a regular PDF or other file, with the declared profile, the validation
+     * endpoint to call next and whether the invoice embeds attachments. Any file type can be sent.
+     *
+     * type is "hybrid-pdf", "xml", "pdf" or "other". syntax ("cii" or "ubl"), profile,
+     * customizationId and validateWith are null when the file is not an e-invoice; profile
+     * and customizationId are also null when the invoice declares no known profile. A Factur-X or ZUGFeRD PDF gets "/v1/validate/zugferd", which runs
+     * the same checks as validateFacturx().
+     *
+     * @param string|File $file Path to the file, or a File.
+     * @return array{
+     *     type: string,
+     *     isEInvoice: bool,
+     *     syntax: string|null,
+     *     profile: string|null,
+     *     customizationId: string|null,
+     *     validateWith: string|null,
+     *     hasAttachments: bool
+     * }
+     */
+    public function extractMeta(string|File $file): array
+    {
+        return $this->json($this->postMultipart('/v1/extract/meta', ['file' => $file]));
+    }
+
+    /**
      * @param array<string, mixed>      $invoice
      * @param array<string, mixed>      $options
      * @param array<string, mixed>|null $email   Email fields of the email routes.
