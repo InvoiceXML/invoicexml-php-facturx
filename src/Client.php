@@ -40,7 +40,7 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://api.invoicexml.com';
     private const MAX_RETRY_AFTER_SECONDS = 120;
-    private const USER_AGENT = 'invoicexml-php-facturx/1.3.0';
+    private const USER_AGENT = 'invoicexml-php-facturx/1.4.0';
 
     private readonly ClientInterface $http;
     private readonly RequestFactoryInterface $requestFactory;
