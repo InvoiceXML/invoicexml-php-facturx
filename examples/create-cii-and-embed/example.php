@@ -51,8 +51,10 @@ $invoice = [
 ];
 
 try {
-    // 1. Build the CII XML from the invoice data. language words the default texts, such as the payment terms.
+    // 1. Build the CII XML from the invoice data. schema validates it against the Factur-X profile schema, and language
+    //    words the default texts, such as the payment terms.
     $cii = $client->createCii($invoice, [
+        'schema' => 'facturx',
         'language' => 'fr',
         // 'rules' => ['br-fr'], // optional: also check the French BR-FR rules (they need more invoice data, such as the SIREN of both parties)
     ]);
