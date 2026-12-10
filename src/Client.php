@@ -40,7 +40,10 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://api.invoicexml.com';
     private const MAX_RETRY_AFTER_SECONDS = 120;
-    private const USER_AGENT = 'invoicexml-php-facturx/1.4.0';
+    private const USER_AGENT = 'invoicexml-php-facturx/1.5.0';
+
+    /** Deprecated single-account keys of paymentDetails, sent as paymentAccounts[0]. */
+    private const LEGACY_ACCOUNT_KEYS = ['paymentAccountIdentifier', 'paymentAccountName', 'bic'];
 
     private readonly ClientInterface $http;
     private readonly RequestFactoryInterface $requestFactory;
@@ -408,7 +411,7 @@ final class Client
      */
     private function postJson(string $path, array $invoice, array $options, ?array $email = null): ResponseInterface
     {
-        $body = ['invoice' => $invoice];
+        $body = ['invoice' => self::invoiceFields($invoice)];
         if ($options !== []) {
             $body['options'] = $options;
         }
@@ -417,6 +420,56 @@ final class Client
         }
 
         return $this->send($path, 'application/json', json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * The invoice as sent. The deprecated paymentDetails keys paymentAccountIdentifier,
+     * paymentAccountName and bic are moved into paymentAccounts[0], where they overwrite that
+     * entry's field, and raise one E_USER_DEPRECATED. A null key with no first entry creates none.
+     *
+     * @param array<string, mixed> $invoice
+     * @return array<string, mixed>
+     */
+    private static function invoiceFields(array $invoice): array
+    {
+        $details = $invoice['paymentDetails'] ?? null;
+        if (!is_array($details)) {
+            return $invoice;
+        }
+
+        $legacy = [];
+        foreach (self::LEGACY_ACCOUNT_KEYS as $key) {
+            if (array_key_exists($key, $details)) {
+                $legacy[$key] = $details[$key];
+                unset($details[$key]);
+            }
+        }
+        if ($legacy === []) {
+            return $invoice;
+        }
+
+        @trigger_error('paymentAccountIdentifier, paymentAccountName and bic on paymentDetails are deprecated; use paymentAccounts[0] instead.', E_USER_DEPRECATED);
+
+        $accounts = $details['paymentAccounts'] ?? [];
+        if (is_array($accounts[0] ?? null)) {
+            $accounts[0] = array_merge($accounts[0], $legacy);
+        } else {
+            $set = array_filter($legacy, static fn (mixed $value): bool => $value !== null);
+            if ($set !== []) {
+                $accounts[0] = $set;
+            }
+        }
+        if ($accounts !== []) {
+            $details['paymentAccounts'] = $accounts;
+        }
+
+        if ($details === []) {
+            unset($invoice['paymentDetails']); // json_encode would send an empty array, not an object
+        } else {
+            $invoice['paymentDetails'] = $details;
+        }
+
+        return $invoice;
     }
 
     /**

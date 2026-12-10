@@ -27,7 +27,7 @@ $pdf = $client->createFacturx([
     'currency'       => 'EUR',
     'seller'         => ['name' => 'Atelier Lumière SARL', 'vatIdentifier' => 'FR12345678901', 'postalAddress' => ['line1' => '8 rue des Arts', 'city' => 'Lyon', 'postCode' => '69002', 'country' => 'FR']],
     'buyer'          => ['name' => 'Globex SAS', 'postalAddress' => ['line1' => '15 rue de Rivoli', 'city' => 'Paris', 'postCode' => '75001', 'country' => 'FR']],
-    'paymentDetails' => ['paymentAccountIdentifier' => 'FR7630006000011234567890189'],
+    'paymentDetails' => ['paymentAccounts' => [['paymentAccountIdentifier' => 'FR7630006000011234567890189']]],
     'lines'          => [['quantity' => 2, 'priceDetails' => ['netPrice' => 450], 'vatInformation' => ['rate' => 20], 'item' => ['name' => 'Conseil en design']]],
 ], ['language' => 'fr']);
 
@@ -51,6 +51,8 @@ Sign up at [www.invoicexml.com](https://www.invoicexml.com/account/signup) to st
 ## Usage
 
 Invoices use the field names of the EN 16931 `InvoiceDocument` model from the [OpenAPI specification](https://api.invoicexml.com/v1/openapi). The [API explorer](https://api.invoicexml.com/v1/scalar/) documents every field. Every method that takes a file accepts a path on disk or a `File` object.
+
+`paymentDetails.paymentAccounts` lists the bank accounts the buyer can pay to, each with `paymentAccountIdentifier` (the IBAN) and optional `paymentAccountName` and `bic`. The first entry is the main account.
 
 ### Create a Factur-X PDF
 

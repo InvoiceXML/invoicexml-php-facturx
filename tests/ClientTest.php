@@ -92,6 +92,35 @@ final class ClientTest extends TestCase
         return self::jsonResponse(['status' => 'accepted', 'messageId' => 'msg-123']);
     }
 
+    /**
+     * Runs $call and returns the E_USER_DEPRECATED messages it raised, @-silenced ones included.
+     *
+     * @return list<string>
+     */
+    private static function deprecations(callable $call): array
+    {
+        $messages = [];
+        set_error_handler(static function (int $level, string $message) use (&$messages): bool {
+            $messages[] = $message;
+
+            return true;
+        }, E_USER_DEPRECATED);
+
+        try {
+            $call();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $messages;
+    }
+
+    /** @return array<string, mixed> The paymentDetails of the last request's invoice. */
+    private function sentPaymentDetails(): array
+    {
+        return json_decode((string) $this->lastRequest()->getBody(), true)['invoice']['paymentDetails'];
+    }
+
     public function testCreateFacturxPostsEnvelopeAndReturnsPdf(): void
     {
         $client = $this->client(self::pdfResponse());
@@ -121,6 +150,80 @@ final class ClientTest extends TestCase
 
         self::assertSame(['invoice' => self::invoice()], json_decode((string) $this->lastRequest()->getBody(), true));
         self::assertSame('invoice-facturx.pdf', $file->filename);
+    }
+
+    public function testPaymentAccountsAreSentAsGivenWithoutDeprecation(): void
+    {
+        $accounts = [
+            ['paymentAccountIdentifier' => 'FR7630006000011234567890189', 'paymentAccountName' => 'Atelier Lumière SARL', 'bic' => 'AGRIFRPP'],
+            ['paymentAccountIdentifier' => 'FR7610107001011234567890129'],
+        ];
+        $client = $this->client(self::pdfResponse());
+
+        $deprecations = self::deprecations(fn () => $client->createFacturx(self::invoice() + ['paymentDetails' => ['paymentAccounts' => $accounts]]));
+
+        self::assertSame(['paymentAccounts' => $accounts], $this->sentPaymentDetails());
+        self::assertSame([], $deprecations);
+    }
+
+    public function testDeprecatedAccountKeysAreSentAsTheFirstPaymentAccount(): void
+    {
+        $client = $this->client(self::pdfResponse());
+        $invoice = self::invoice() + ['paymentDetails' => [
+            'paymentMeansCode' => 58,
+            'paymentAccountIdentifier' => 'FR7630006000011234567890189',
+            'paymentAccountName' => 'Atelier Lumière SARL',
+            'bic' => 'AGRIFRPP',
+        ]];
+
+        $deprecations = self::deprecations(fn () => $client->createFacturx($invoice));
+
+        self::assertSame([
+            'paymentMeansCode' => 58,
+            'paymentAccounts' => [['paymentAccountIdentifier' => 'FR7630006000011234567890189', 'paymentAccountName' => 'Atelier Lumière SARL', 'bic' => 'AGRIFRPP']],
+        ], $this->sentPaymentDetails());
+        self::assertCount(1, $deprecations);
+        self::assertStringContainsString('use paymentAccounts[0]', $deprecations[0]);
+    }
+
+    public function testDeprecatedAccountKeysOverwriteTheFirstOfTheGivenPaymentAccounts(): void
+    {
+        $client = $this->client(self::acceptedResponse());
+        $invoice = self::invoice() + ['paymentDetails' => [
+            'paymentAccounts' => [
+                ['paymentAccountIdentifier' => 'FR7610107001011234567890129', 'paymentAccountName' => 'Compte principal'],
+                ['paymentAccountIdentifier' => 'FR7630004000031234567890143'],
+            ],
+            'bic' => 'AGRIFRPP',
+            'paymentAccountIdentifier' => 'FR7630006000011234567890189',
+        ]];
+
+        $deprecations = self::deprecations(fn () => $client->emailFacturx($invoice, self::email()));
+
+        self::assertSame(['paymentAccounts' => [
+            ['paymentAccountIdentifier' => 'FR7630006000011234567890189', 'paymentAccountName' => 'Compte principal', 'bic' => 'AGRIFRPP'],
+            ['paymentAccountIdentifier' => 'FR7630004000031234567890143'],
+        ]], $this->sentPaymentDetails());
+        self::assertCount(1, $deprecations);
+    }
+
+    public function testNullDeprecatedAccountKeyCreatesNoPaymentAccount(): void
+    {
+        $client = $this->client(new Response(200, ['Content-Type' => 'application/xml'], '<Invoice/>'));
+
+        $deprecations = self::deprecations(fn () => $client->createCii(self::invoice() + ['paymentDetails' => ['paymentMeansCode' => 30, 'bic' => null]]));
+
+        self::assertSame(['paymentMeansCode' => 30], $this->sentPaymentDetails());
+        self::assertCount(1, $deprecations);
+    }
+
+    public function testPaymentDetailsWithOnlyANullDeprecatedAccountKeyAreNotSent(): void
+    {
+        $client = $this->client(self::pdfResponse());
+
+        self::deprecations(fn () => $client->createFacturx(self::invoice() + ['paymentDetails' => ['paymentAccountIdentifier' => null]]));
+
+        self::assertSame(['invoice' => self::invoice()], json_decode((string) $this->lastRequest()->getBody(), true));
     }
 
     public function testCreateCiiPostsEnvelopeAndReturnsXml(): void
@@ -859,6 +962,19 @@ final class ClientTest extends TestCase
 
         self::assertSame('https://api.invoicexml.com/v1/extract/json', (string) $this->lastRequest()->getUri());
         self::assertSame(self::invoice(), $result['invoice']);
+    }
+
+    public function testExtractJsonReturnsThePaymentAccounts(): void
+    {
+        $accounts = [
+            ['paymentAccountIdentifier' => 'FR7630006000011234567890189', 'paymentAccountName' => 'Atelier Lumière SARL', 'bic' => 'AGRIFRPP'],
+            ['paymentAccountIdentifier' => 'FR7610107001011234567890129'],
+        ];
+        $client = $this->client(self::jsonResponse(['invoice' => self::invoice() + ['paymentDetails' => ['paymentMeansCode' => 58, 'paymentAccounts' => $accounts]]]));
+
+        $result = $client->extractJson(new File('%PDF', 'in.pdf'));
+
+        self::assertSame($accounts, $result['invoice']['paymentDetails']['paymentAccounts']);
     }
 
     public function testParseJsonUploadsThePdfAndMapsConfidenceAndLanguage(): void
