@@ -12,7 +12,7 @@ final class Finding
 {
     /**
      * @param string|null  $rule    Rule identifier, for example "BR-CO-15". Null for request field errors.
-     * @param string|null  $layer   Rule layer that produced the finding: "xsd", "en16931" or "cius".
+     * @param string|null  $layer   Rule layer that produced the finding: "xsd", "en16931", "cius" or "pdfa" (a PDF/A-3 rule of a hybrid PDF).
      * @param int|null     $line    Line in the XML document, when known.
      * @param string       $message Plain-language explanation of the finding.
      * @param list<string> $fields  JSON paths of the affected invoice fields, for example ["buyerReference"].

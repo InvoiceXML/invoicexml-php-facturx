@@ -14,6 +14,7 @@ final class ValidationResult
      * @param bool                 $valid    True when the document passed every rule.
      * @param string|null          $detail   One-sentence summary of the verdict.
      * @param array<string, mixed> $data     Verdict details, for example schemaValid, schematronValid, conformanceLevel and profile.
+     *                                       For a hybrid PDF also pdfaValid: true when the file is a valid PDF/A-3, false when it is not, null when the file was not checked.
      * @param list<Finding>        $errors   Rule violations. Empty when valid.
      * @param list<Finding>        $warnings Advisory findings that do not fail the document.
      * @param list<array<string, mixed>> $report Field report: one row per invoice field with its value and its findings.

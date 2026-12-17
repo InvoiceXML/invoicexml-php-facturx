@@ -407,6 +407,34 @@ final class ClientTest extends TestCase
         self::assertSame('invoiceNumber', $result->report[0]['path']);
     }
 
+    public function testValidateFacturxMapsPdfAFailure(): void
+    {
+        $client = $this->client(self::jsonResponse([
+            'valid' => false,
+            'detail' => 'The embedded XML is valid, but the PDF is not a valid PDF/A-3 document.',
+            'data' => ['hasEmbeddedXml' => true, 'pdfaValid' => false, 'schemaValid' => true, 'schematronValid' => true, 'profile' => 'en16931'],
+            'errors' => [[
+                'rule' => 'PDFA-6.3.2-2',
+                'layer' => 'pdfa',
+                'line' => null,
+                'message' => 'If present, the F key\'s Print flag bit shall be set to 1.',
+                'fields' => [],
+                'raw' => '[PDFA-6.3.2-2] PDFA: ISO 19005-3:2012, clause 6.3.2, test 2, 1 failed check',
+            ]],
+            'warnings' => [],
+        ]));
+
+        $result = $client->validateFacturx(new File('%PDF-1.7 bytes', 'facture.pdf'));
+
+        self::assertFalse($result->valid);
+        self::assertFalse($result->data['pdfaValid']);
+        self::assertTrue($result->data['schemaValid']);
+        self::assertCount(1, $result->errors);
+        self::assertSame('PDFA-6.3.2-2', $result->errors[0]->rule);
+        self::assertSame('pdfa', $result->errors[0]->layer);
+        self::assertSame([], $result->errors[0]->fields);
+    }
+
     public function testValidateFacturxSendsEachRuleAsRepeatedField(): void
     {
         $client = $this->client(self::jsonResponse(['valid' => false, 'errors' => [], 'warnings' => []]));
