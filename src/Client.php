@@ -40,7 +40,7 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://api.invoicexml.com';
     private const MAX_RETRY_AFTER_SECONDS = 120;
-    private const USER_AGENT = 'invoicexml-php-facturx/1.5.0';
+    private const USER_AGENT = 'invoicexml-php-facturx/1.5.1';
 
     /** Deprecated single-account keys of paymentDetails, sent as paymentAccounts[0]. */
     private const LEGACY_ACCOUNT_KEYS = ['paymentAccountIdentifier', 'paymentAccountName', 'bic'];

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- The README and the doc comments describe the PDF/A-3 check of a Factur-X PDF: `validateFacturX` returns `$result->data['pdfaValid']` (`true`, `false`, or `null` when the file was not checked), and each broken PDF/A-3 rule is a finding with the layer `pdfa` and a rule id like `PDFA-6.3.2-1`.
+
 ## 1.5.0
 
 - Invoices take `paymentDetails.paymentAccounts`, a list of payee bank accounts with `paymentAccountIdentifier`, `paymentAccountName` and `bic`, so one invoice can name several accounts. The first entry is the main account. Invoice data that `extractJson` and `parseJson` return carries the same list.
